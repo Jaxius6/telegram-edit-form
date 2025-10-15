@@ -1,96 +1,69 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Edit Post</title>
   <style>
-    body {
-      font-family: system-ui, sans-serif;
-      max-width: 720px;
-      margin: 40px auto;
-      padding: 0 16px;
-    }
-    h1 { font-size: 1.4rem; margin-bottom: 0.5em; }
-    textarea {
-      width: 100%;
-      min-height: 320px;
-      font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace;
-      margin-bottom: 1em;
-      padding: 8px;
-      border: 1px solid #ccc;
-      border-radius: 6px;
-      resize: vertical;
-    }
-    button {
-      padding: 10px 16px;
-      font-size: 15px;
-      border: none;
-      border-radius: 8px;
-      background: #0070f3;
-      color: white;
-      cursor: pointer;
-    }
-    button:disabled {
-      background: #ccc;
-      cursor: not-allowed;
-    }
-    #status {
-      margin-top: 1em;
-      font-size: 0.9rem;
-    }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+           max-width: 760px; margin: 40px auto; padding: 0 16px; }
+    h1 { font-size: 1.5rem; margin-bottom: 12px; }
+    textarea { width: 100%; min-height: 340px; font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace;
+               padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; }
+    .row { margin: 14px 0; }
+    button { padding: 10px 16px; font-size: 15px; border: 0; border-radius: 8px;
+             background: #0070f3; color: #fff; cursor: pointer; }
+    button:disabled { background: #bbb; cursor: not-allowed; }
+    .meta { color:#666; font-size: 12px; margin-top: 8px; }
   </style>
 </head>
 <body>
   <h1>Edit Post</h1>
-  <form id="editForm" method="post">
-    <input type="hidden" name="chat_id">
-    <input type="hidden" name="message_id">
-    <input type="hidden" name="token">
-    <textarea name="text" required></textarea>
-    <br>
-    <button type="submit">Approve Post</button>
+
+  <!-- Use a normal HTML form posting directly to your n8n Production webhook -->
+  <form id="editForm" method="post" action="https://n8n.jaxius.net/webhook/93ce16d9-75c3-4135-bea5-a881c2780a0d">
+    <input type="hidden" name="chat_id" />
+    <input type="hidden" name="message_id" />
+    <input type="hidden" name="token" />
+    <div class="row">
+      <textarea name="text" required></textarea>
+    </div>
+    <div class="row">
+      <button type="submit" id="submitBtn">Approve Post</button>
+    </div>
+    <div class="meta" id="meta"></div>
   </form>
-  <div id="status"></div>
 
   <script>
-    const params = new URLSearchParams(window.location.search);
+    // Prefill from query string
+    (function () {
+      var params = new URLSearchParams(location.search);
+      var form = document.getElementById('editForm');
 
-    const chat_id = params.get('chat_id') || '';
-    const message_id = params.get('message_id') || '';
-    const token = params.get('token') || '';
-    const text = params.get('text') || '';
+      // Read params
+      var chat_id    = params.get('chat_id')    || '';
+      var message_id = params.get('message_id') || '';
+      var token      = params.get('token')      || '';
+      var textParam  = params.get('text')       || '';
 
-    // Fill the form
-    const form = document.getElementById('editForm');
-    form.chat_id.value = chat_id;
-    form.message_id.value = message_id;
-    form.token.value = token;
-    form.text.value = decodeURIComponent(text);
+      // Fill hidden fields + textarea
+      form.elements.chat_id.value = chat_id;
+      form.elements.message_id.value = message_id;
+      form.elements.token.value = token;
+      // decodeURIComponent is redundant here, but harmless if caller double-encodes
+      form.elements.text.value = decodeURIComponent(textParam);
 
-    // Your n8n production webhook
-    const N8N_WEBHOOK = 'https://n8n.jaxius.net/webhook/93ce16d9-75c3-4135-bea5-a881c2780a0d';
-    form.action = N8N_WEBHOOK;
+      // Small UX: disable button on submit to avoid double posts
+      var btn = document.getElementById('submitBtn');
+      form.addEventListener('submit', function () {
+        btn.disabled = true;
+        btn.textContent = 'Submitting…';
+      });
 
-    // Submit handler (simple visual feedback)
-    form.addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      document.querySelector('button').disabled = true;
-      document.getElementById('status').textContent = 'Submitting...';
-
-      const formData = new FormData(form);
-      try {
-        const r = await fetch(N8N_WEBHOOK, { method: 'POST', body: formData });
-        const text = await r.text();
-        document.getElementById('status').textContent = r.ok
-          ? '✅ Sent successfully.'
-          : `❌ Failed (${r.status}) ${text}`;
-      } catch (err) {
-        document.getElementById('status').textContent = '❌ Network error.';
-      } finally {
-        document.querySelector('button').disabled = false;
-      }
-    });
+      // Show a tiny meta line so you can confirm targets quickly
+      document.getElementById('meta').textContent =
+        'chat_id: ' + chat_id + ' · message_id: ' + message_id;
+    })();
   </script>
 </body>
 </html>
